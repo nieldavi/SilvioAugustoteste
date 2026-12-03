@@ -1,0 +1,14 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Responsividade</title></head><body><pre id="out">…</pre>
+<script>
+// Abrir em http://localhost:8080/tests/resp.html — mede overflow horizontal por largura.
+const widths=[320,375,768,1024,1440], out=[];
+(async()=>{for(const w of widths){
+  const f=document.createElement('iframe');f.style.cssText=`width:${w}px;height:900px;border:0;position:absolute;left:0;top:0`;f.src='../index.html';document.body.append(f);
+  await new Promise(r=>f.onload=r); await new Promise(r=>setTimeout(r,400));
+  const d=f.contentDocument, de=d.documentElement, bad=[];
+  d.querySelectorAll('body *').forEach(e=>{const r=e.getBoundingClientRect(); if(r.width&&(r.right>de.clientWidth+0.5||r.left<-0.5)&&getComputedStyle(e).position!=='fixed'&&!e.closest('.visually-hidden')&&!e.classList.contains('visually-hidden')) bad.push(e.tagName+'.'+e.className+' '+Math.round(r.left)+'→'+Math.round(r.right))});
+  const small=[...d.querySelectorAll('a.btn,.menu-toggle,.main-nav a,.faq__item summary')].filter(e=>e.offsetParent&&e.getBoundingClientRect().height<43.5).map(e=>e.className||e.tagName);
+  out.push(`${w}px: scrollWidth=${de.scrollWidth} ${de.scrollWidth>de.clientWidth?'OVERFLOW':'ok'}; fora=${bad.length} ${bad.slice(0,6).join(' | ')}; alvos<44px=${small.length}`);
+  f.remove();}
+ document.getElementById('out').textContent=out.join('\n');})();
+</script></body></html>

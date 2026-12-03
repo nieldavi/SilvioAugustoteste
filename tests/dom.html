@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Testes DOM CSA</title></head>
+<body><pre id="out">executando…</pre>
+<script type="module">
+// Abrir via http://localhost:8080/tests/dom.html. Carrega o index.html real e exercita os módulos.
+import { initWhatsApp } from "../js/whatsapp.js";
+import { initMenu, initFaq } from "../js/navigation.js";
+import { applyPromotion } from "../js/promotion.js";
+const results = [];
+const check = (name, ok, extra = "") => results.push(`${ok ? "PASS" : "FAIL"} ${name}${extra ? " — " + extra : ""}`);
+
+const html = await (await fetch("../index.html")).text();
+const doc = new DOMParser().parseFromString(html, "text/html");
+const box = document.createElement("div");
+box.innerHTML = doc.body.innerHTML.replace(/<script[\s\S]*?<\/script>/g, "");
+document.body.append(box);
+const $ = (s) => box.querySelector(s);
+
+// WhatsApp
+const n = initWhatsApp(box);
+const offers = [...box.querySelectorAll('a[data-wa="oferta"]')];
+const msgs = offers.map((a) => decodeURIComponent(a.href.split("?text=")[1]));
+check("links [data-wa] processados", n >= 17, `n=${n}`);
+check("11 ofertas com mensagem própria e única", offers.length === 11 && new Set(msgs).size === 11);
+check("mensagem de oferta correta", msgs.includes("Olá! Conheci o CSA pelo site e gostaria de receber mais informações sobre Preparatório para o ENEM."));
+check("todos os wa.me no número correto", [...box.querySelectorAll("a[data-wa]")].every((a) => a.href.startsWith("https://wa.me/5584997086213?text=")));
+check("links externos com rel seguro", [...box.querySelectorAll('a[target="_blank"]')].every((a) => /noopener/.test(a.rel)));
+
+// Campanha: estados simulados
+const sim = (iso) => {
+  const state = applyPromotion(new Date(iso), document);
+  const bar = $("#promo-bar"), sec = $("#promocao");
+  return { state, bar: !bar.hidden, sec: !sec.hidden,
+    fut: !sec.querySelector('[data-promo-state="futura"]').hidden,
+    act: !sec.querySelector('[data-promo-state="ativa"]').hidden };
+};
+const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+let r = sim("2026-12-04T23:59:59-03:00");
+check("04/12: futura, só bloco futuro, sem barra", eq(r, { state: "futura", bar: false, sec: true, fut: true, act: false }), JSON.stringify(r));
+r = sim("2026-12-05T00:00:00-03:00");
+check("05/12 00:00: ativa, barra e bloco ativo", eq(r, { state: "ativa", bar: true, sec: true, fut: false, act: true }), JSON.stringify(r));
+r = sim("2026-12-23T23:59:59-03:00");
+check("23/12 23:59: ainda ativa", r.state === "ativa" && r.bar && r.act);
+r = sim("2026-12-24T00:00:00-03:00");
+check("24/12 00:00: encerrada, tudo oculto", eq(r, { state: "encerrada", bar: false, sec: false, fut: false, act: false }), JSON.stringify(r));
+check("CTAs institucionais permanecem", !!$(".site-header__cta") && !!$(".whatsapp-float") && !!$("#comecar a"));
+
+// Menu
+check("menu: pré-condição botão oculto", $(".menu-toggle").hidden === true);
+initMenu(document);
+const tg = $(".menu-toggle"), nav = $("#menu-principal");
+check("menu: botão exibido e fechado", !tg.hidden && tg.getAttribute("aria-expanded") === "false" && !nav.classList.contains("is-open"));
+tg.click();
+check("menu: abre por clique", tg.getAttribute("aria-expanded") === "true" && nav.classList.contains("is-open"));
+document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+check("menu: Escape fecha e devolve foco", tg.getAttribute("aria-expanded") === "false" && document.activeElement === tg);
+tg.click(); nav.querySelector("a").addEventListener("click", (e) => e.preventDefault()); nav.querySelector("a").click();
+check("menu: fecha ao escolher link", tg.getAttribute("aria-expanded") === "false");
+tg.click(); box.querySelector("main").click();
+check("menu: fecha ao clicar fora", tg.getAttribute("aria-expanded") === "false");
+
+// FAQ
+initFaq(box);
+const items = [...box.querySelectorAll(".faq__item")];
+items[0].open = true; await new Promise((r) => setTimeout(r, 20));
+items[1].open = true; await new Promise((r) => setTimeout(r, 20));
+check("FAQ: 10 itens, apenas um aberto por vez", items.length === 10 && items.filter((i) => i.open).length === 1 && items[1].open);
+
+document.getElementById("out").textContent = results.join("\n") + `\nRESUMO ${results.filter((x) => x.startsWith("PASS")).length}/${results.length}`;
+</script></body></html>

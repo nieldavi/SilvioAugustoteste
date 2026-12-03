@@ -1,0 +1,7 @@
+<body style="margin:0;background:#888;overflow:hidden"><div id="w" style="display:flex;gap:16px"></div>
+<script>
+const q=new URLSearchParams(location.search),off=+q.get('o')||0,widths=(q.get('w')||'320,768').split(',');
+const w=document.getElementById('w');w.style.marginTop=-off+'px';
+widths.forEach(x=>{const f=document.createElement('iframe');f.width=x;f.height=+q.get("h")||9000;f.style.border=0;f.src='../index.html';
+f.onload=()=>{const s=f.contentDocument.createElement('style');s.textContent='.reveal{opacity:1!important;transform:none!important}';f.contentDocument.head.append(s)};w.append(f)});
+</script></body>

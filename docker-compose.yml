@@ -1,0 +1,9 @@
+services:
+  web:
+    image: nginx:alpine
+    container_name: csa-web
+    ports:
+      - "8080:80"
+    volumes:
+      - .:/usr/share/nginx/html:ro
+      - ./nginx.dev.conf:/etc/nginx/conf.d/default.conf:ro
